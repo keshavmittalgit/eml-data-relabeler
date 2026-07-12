@@ -1,0 +1,43 @@
+{
+  "name": "eml-data-relabeler",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "test": "vitest",
+    "extract:mbox": "tsx src/scripts/extract-mbox.ts",
+    "reprocess": "mv emails/failed/*.eml raw-emails/ 2>/dev/null || true; npm start"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/keshavmittalgit/eml-data-relabeler.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/keshavmittalgit/eml-data-relabeler/issues"
+  },
+  "homepage": "https://github.com/keshavmittalgit/eml-data-relabeler#readme",
+  "dependencies": {
+    "@openrouter/sdk": "^0.13.43",
+    "cheerio": "^1.2.0",
+    "chokidar": "^5.0.0",
+    "dotenv": "^17.4.2",
+    "p-queue": "^9.3.1",
+    "pino": "^10.3.1",
+    "postal-mime": "^2.7.5",
+    "zod": "^4.4.3",
+    "zod-to-json-schema": "^3.25.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.3",
+    "@types/node": "^26.1.1",
+    "pino-pretty": "^13.1.3",
+    "tsx": "^4.23.0",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.10"
+  }
+}

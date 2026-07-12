@@ -1,0 +1,15 @@
+raw-emails/
+node_modules/
+dist/
+.env
+emails/
+!emails/inbox/.gitkeep
+!emails/processing/.gitkeep
+!emails/processed/.gitkeep
+!emails/review/.gitkeep
+!emails/failed/.gitkeep
+!emails/sensitive/.gitkeep
+.DS_Store
+pipeline.log
+src/scripts/test-openrouter.ts
+*.zip
