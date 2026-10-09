@@ -1,5 +1,5 @@
 import { rename as fsRename, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { CONFIG } from "../config.js";
 import { PipelineError } from "../errors.js";
 import type { Classification } from "../schemas/classification.js";
@@ -105,20 +105,21 @@ export async function routeToFailed(
   processingPath: string,
   fileName: string,
 ): Promise<void> {
+  const safeName = basename(fileName);
   try {
     const targetPath = join(
       CONFIG.FAILED_DIR,
-      `${Date.now()}_failed_${fileName}`,
+      `${Date.now()}_failed_${safeName}`,
     );
     await fsRename(processingPath, targetPath);
     logger.warn(
-      { stage: "rename", file: fileName },
+      { stage: "rename", file: safeName },
       "File routed to failed directory",
     );
   } catch (error) {
     // If it fails to move to failed/, just log it. The next run's recovery sweep will try again.
     logger.error(
-      { file: fileName, error },
+      { file: safeName, error },
       "CRITICAL: Failed to route dead letter",
     );
   }
@@ -131,19 +132,20 @@ export async function routeToSensitive(
   processingPath: string,
   fileName: string,
 ): Promise<void> {
+  const safeName = basename(fileName);
   try {
     const targetPath = join(
       CONFIG.SENSITIVE_DIR,
-      `${Date.now()}_sensitive_${fileName}`,
+      `${Date.now()}_sensitive_${safeName}`,
     );
     await fsRename(processingPath, targetPath);
     logger.warn(
-      { stage: "rename", file: fileName },
+      { stage: "rename", file: safeName },
       "File routed to sensitive directory",
     );
   } catch (error) {
     logger.error(
-      { file: fileName, error },
+      { file: safeName, error },
       "CRITICAL: Failed to route sensitive file",
     );
   }

@@ -13,3 +13,4 @@ emails/
 pipeline.log
 src/scripts/test-openrouter.ts
 *.zip
+*.mbox

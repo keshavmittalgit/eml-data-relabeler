@@ -1,5 +1,5 @@
 import { mkdir, readdir, rename } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import chokidar from "chokidar";
 import PQueue from "p-queue";
 import { CONFIG } from "./config.js";
@@ -99,7 +99,7 @@ function startWatcher() {
   watcher
     .on("add", (filePath) => {
       // Avoid double-queuing if we just swept it
-      const fileName = filePath.split("/").pop() || filePath;
+      const fileName = basename(filePath);
       logger.debug({ file: fileName }, "File added to inbox, enqueuing");
       enqueueFile(fileName, filePath);
     })
