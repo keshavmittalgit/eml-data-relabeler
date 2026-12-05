@@ -20,6 +20,8 @@ const EnvSchema = z.object({
   GOOGLE_AI_API_KEY: z.string().optional(),
   OPENROUTER_API_KEY: z.string().optional(),
   OPENROUTER_MODEL: z.string().default("openai/gpt-oss-120b:free"),
+  OLLAMA_BASE_URL: z.string().optional(),
+  OLLAMA_MODEL: z.string().default("qwen3.5:4b"),
 
   // Resilience
   MAX_RETRIES: z.coerce.number().int().min(1).max(10).default(3),
@@ -52,6 +54,8 @@ export const CONFIG = {
   GOOGLE_AI_API_KEY: env.GOOGLE_AI_API_KEY,
   OPENROUTER_API_KEY: env.OPENROUTER_API_KEY,
   OPENROUTER_MODEL: env.OPENROUTER_MODEL,
+  OLLAMA_BASE_URL: env.OLLAMA_BASE_URL,
+  OLLAMA_MODEL: env.OLLAMA_MODEL,
 
   MAX_RETRIES: env.MAX_RETRIES,
   BACKOFF_BASE_MS: env.BACKOFF_BASE_MS,

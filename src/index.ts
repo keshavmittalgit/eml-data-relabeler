@@ -6,8 +6,8 @@ import { CONFIG } from "./config.js";
 import { processFile } from "./pipeline.js";
 import { logger } from "./utils/logger.js";
 
-// Concurrency = 1 to ensure sequential processing
-const queue = new PQueue({ concurrency: 1 });
+// Concurrency = 6 to process multiple emails in parallel
+const queue = new PQueue({ concurrency: 6 });
 
 async function ensureDirectories() {
   const dirs = [
@@ -90,10 +90,6 @@ function startWatcher() {
   const watcher = chokidar.watch(CONFIG.INBOX_DIR, {
     ignored: /(^|[\/\\])\../, // ignore dotfiles
     persistent: true,
-    awaitWriteFinish: {
-      stabilityThreshold: CONFIG.WATCHER_STABILITY_THRESHOLD_MS,
-      pollInterval: 500,
-    },
   });
 
   watcher

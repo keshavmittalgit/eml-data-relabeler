@@ -3,9 +3,12 @@ import { CONFIG } from "../config.js";
 import { ClassificationError } from "../errors.js";
 import { SYSTEM_PROMPT } from "../prompt/system-prompt.js";
 import { ClassificationSchema } from "../schemas/classification.js";
+import { zodToJsonSchema } from "zod-to-json-schema";
 import { OpenRouter } from "@openrouter/sdk";
 import type { CleanedEmail } from "../utils/html-sanitizer.js";
 import { logger } from "../utils/logger.js";
+
+const ollamaResponseSchema = zodToJsonSchema(ClassificationSchema as any);
 
 let openrouter: OpenRouter | null = null;
 
@@ -54,16 +57,50 @@ ${cleaned.cleanBody}
  * Stage 3: Classify
  * Calls Google AI Studio (Gemini) if API key is present, otherwise falls back to OpenRouter.
  */
+const AUTH_KEYWORD_REGEX =
+  /\b(otp|code|passcode|pin|verify|verification|confirm|reset|magic\s*link|sign[\s-]?in|log[\s-]?in|2fa|mfa|token)\b/i;
+const OTP_DIGITS_REGEX = /\b\d{4,8}\b/;
+
+function deriveServiceFromSender(senderAddress: string): string {
+  const domain = senderAddress.split("@")[1]?.toLowerCase() ?? "unknown";
+  const parts = domain.split(".").filter(Boolean);
+  // Pick main domain label (e.g. "mail.coursera.org" -> "coursera")
+  const name = parts.length >= 2 ? parts[parts.length - 2] : parts[0];
+  return (name || "unknown").replace(/[^a-z0-9-]/g, "");
+}
+
 export async function classify(
   cleanedEmail: CleanedEmail,
   fileName: string,
   attempt: number,
 ): Promise<unknown> {
   const startTime = Date.now();
+
+  // Fast-path: skip LLM for obvious non-auth emails
+  const combinedText = `${cleanedEmail.subject}\n${cleanedEmail.cleanBody}`;
+  if (!OTP_DIGITS_REGEX.test(combinedText) && !AUTH_KEYWORD_REGEX.test(combinedText)) {
+    const service = deriveServiceFromSender(cleanedEmail.senderAddress);
+    logger.info(
+      { stage: "classify", provider: "fast-path", file: fileName, durationMs: Date.now() - startTime },
+      "Skipped LLM (non-auth email)",
+    );
+    return {
+      service,
+      type: "unknown",
+      extracted_value: "none",
+      confidence: "high",
+      is_sensitive: false,
+    };
+  }
+
   const errors: string[] = [];
 
   // Build the unified list of models to try in sequence
-  const pipelineModels: Array<{ provider: "gemini" | "openrouter"; modelName: string }> = [];
+  const pipelineModels: Array<{ provider: "ollama" | "gemini" | "openrouter"; modelName: string }> = [];
+
+  if (CONFIG.OLLAMA_BASE_URL) {
+    pipelineModels.push({ provider: "ollama", modelName: CONFIG.OLLAMA_MODEL });
+  }
 
   if (CONFIG.GOOGLE_AI_API_KEY) {
     pipelineModels.push({ provider: "gemini", modelName: "gemini-3.1-flash-lite" });
@@ -78,7 +115,7 @@ export async function classify(
 
   if (pipelineModels.length === 0) {
     throw new ClassificationError(
-      "No classification providers configured. Please set GOOGLE_AI_API_KEY or OPENROUTER_API_KEY.",
+      "No classification providers configured. Please set OLLAMA_BASE_URL, GOOGLE_AI_API_KEY, or OPENROUTER_API_KEY.",
       fileName,
       attempt,
     );
@@ -87,7 +124,9 @@ export async function classify(
   // Iterate over each model in the fallback loop
   for (const modelConfig of pipelineModels) {
     try {
-      if (modelConfig.provider === "gemini") {
+      if (modelConfig.provider === "ollama") {
+        return await callOllama(cleanedEmail, fileName, attempt, startTime, modelConfig.modelName);
+      } else if (modelConfig.provider === "gemini") {
         return await callGemini(cleanedEmail, fileName, attempt, startTime);
       } else {
         return await callOpenRouter(cleanedEmail, fileName, attempt, startTime, modelConfig.modelName);
@@ -240,6 +279,59 @@ async function callOpenRouter(
       attempt,
     },
     `Classified using OpenRouter (${modelName})`,
+  );
+
+  return result;
+}
+
+async function callOllama(
+  cleanedEmail: CleanedEmail,
+  fileName: string,
+  attempt: number,
+  startTime: number,
+  modelName: string,
+): Promise<unknown> {
+  const baseUrl = CONFIG.OLLAMA_BASE_URL!.replace(/\/+$/, "");
+  const response = await fetch(`${baseUrl}/api/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(CONFIG.API_TIMEOUT_MS),
+    body: JSON.stringify({
+      model: modelName,
+      messages: [
+        { role: "system", content: SYSTEM_PROMPT },
+        { role: "user", content: formatEmailContext(cleanedEmail) },
+      ],
+      think: false,
+      stream: false,
+      format: ollamaResponseSchema,
+      options: { temperature: 0, num_predict: 200 },
+    }),
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text();
+    throw new Error(`Ollama API error ${response.status}: ${errorText}`);
+  }
+
+  const data = (await response.json()) as { message?: { content?: string } };
+  const content = data.message?.content;
+  if (!content) {
+    throw new Error("Ollama returned empty content");
+  }
+
+  const result = JSON.parse(content);
+
+  logger.info(
+    {
+      stage: "classify",
+      provider: "ollama",
+      model: modelName,
+      file: fileName,
+      durationMs: Date.now() - startTime,
+      attempt,
+    },
+    `Classified using Ollama (${modelName})`,
   );
 
   return result;

@@ -49,6 +49,14 @@ export function validate(
   cleanedEmail: CleanedEmail,
   fileName: string,
 ): Classification {
+  // Normalize service name to lowercase [a-z0-9-] before Zod validation
+  if (rawResult && typeof rawResult === "object" && "service" in rawResult) {
+    const obj = rawResult as Record<string, unknown>;
+    if (typeof obj.service === "string") {
+      obj.service = obj.service.toLowerCase().replace(/[^a-z0-9-]/g, "") || "unknown";
+    }
+  }
+
   // Layer 1: Zod safeParse
   const parsed = ClassificationSchema.safeParse(rawResult);
 
@@ -66,10 +74,16 @@ export function validate(
   const exists = validateValueExists(result, cleanedEmail);
 
   if (!exists) {
-    throw new ValidationError(
-      `Hallucination detected: Extracted value "${result.extracted_value}" not found in email.`,
-      fileName,
+    logger.warn(
+      { stage: "validate", file: fileName, hallucinatedType: result.type, hallucinatedValue: result.extracted_value },
+      "Hallucinated value downgraded to unknown",
     );
+    return {
+      ...result,
+      type: "unknown",
+      extracted_value: "none",
+      confidence: "high",
+    };
   }
 
   logger.debug(

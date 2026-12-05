@@ -26,4 +26,5 @@ OUTPUT a JSON object with these fields:
 
 If you cannot determine the type or extract a value (e.g. for promotional/marketing emails), set type to "unknown", 
 extracted_value to "none", and confidence to "high" (if you are highly confident it is not an authentication email) or "low" (if you are actually uncertain).
+- NEVER guess, invent, or truncate a URL with "...". Only return type "link" if the exact URL string is visibly present in the email text; otherwise return type "unknown" and extracted_value "none".
 `.trim();

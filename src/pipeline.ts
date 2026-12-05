@@ -1,5 +1,5 @@
 import { CONFIG } from "./config.js";
-import { PipelineError } from "./errors.js";
+import { PipelineError, ValidationError } from "./errors.js";
 import { classify } from "./stages/classify.js";
 import { ingest } from "./stages/ingest.js";
 import { preprocess } from "./stages/preprocess.js";
@@ -52,9 +52,11 @@ export async function processFile(
           "Classification/Validation failed",
         );
 
-        if (attempt >= CONFIG.MAX_RETRIES) {
+        if (error instanceof ValidationError || attempt >= CONFIG.MAX_RETRIES) {
           throw new PipelineError(
-            `Max retries (${CONFIG.MAX_RETRIES}) exceeded`,
+            error instanceof ValidationError
+              ? "Validation failed (skipping deterministic retries)"
+              : `Max retries (${CONFIG.MAX_RETRIES}) exceeded`,
             "classify",
             fileName,
             error,
